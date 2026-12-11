@@ -20,10 +20,11 @@ json_parse(const char * __restrict contents, bool reverse) {
 JSON_INLINE
 json_doc_t*
 json_parse_len(const char * __restrict contents, size_t len, bool reverse) {
+  json_t      tmproot;
   json_doc_t *doc;
   json_t     *obj, *val, *parent;
   const char *key, *p, *end, *limit;
-  json_t      tmproot;
+  size_t      pageCapacity;
   int         keysize;
   char        c, quote;
   bool        lookingForKey, foundQuote;
@@ -31,10 +32,14 @@ json_parse_len(const char * __restrict contents, size_t len, bool reverse) {
   if (!contents || len == 0)
     return NULL;
 
+  pageCapacity = JSON_MEM_PAGE;
+  if (len <= 512)
+    pageCapacity = len <= 128 ? 1024 : 4096;
+
   limit          = contents + len;
   c              = *contents;
   doc            = calloc(1, sizeof(*doc));
-  doc->memroot   = calloc(1, sizeof(json_mem_t) + JSON_MEM_PAGE);
+  doc->memroot   = calloc(1, sizeof(json_mem_t) + pageCapacity);
   p              = contents;
 
   memset(&tmproot, 0, sizeof(tmproot));
@@ -46,7 +51,7 @@ json_parse_len(const char * __restrict contents, size_t len, bool reverse) {
   keysize        = 0;
   lookingForKey  = false;
 
-  ((json_mem_t *)doc->memroot)->capacity = JSON_MEM_PAGE;
+  ((json_mem_t *)doc->memroot)->capacity = pageCapacity;
   
   quote = '"';
 
