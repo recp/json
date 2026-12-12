@@ -137,27 +137,21 @@ json_parse_len(const char * __restrict contents, size_t len, bool reverse) {
       default: {
         /* looking for key */
         if (lookingForKey) {
-          if ((foundQuote = c == '"')) {
-            quote = '"';
-            c     = *++p;
-          } else if ((foundQuote = (c == '\'' || c == '`'))) {
+          foundQuote = c == '"' || c == '\'' || c == '`';
+          if (foundQuote) {
             quote = c;
-            c     = *++p;
+            p++;
           }
           
           key = end = p;
 
           if (foundQuote) {
-            const char *quoteEnd;
-
-            quoteEnd = json__find_quote_len(p, limit, quote);
-            if (!quoteEnd)
+            end = json__find_quote_len(p, limit, quote);
+            if (!end)
               goto err;
 
-            end = json__rtrim_ascii(p, quoteEnd);
-
-            /* skip trailing quote */
-            p = quoteEnd + 1;
+            /* preserve the entire key. the loop advances past the colon. */
+            p = json__skip_ascii_space_len(end + 1, limit);
           } else {
             do {
               if (c != ' ' && c != '\r'  && c != '\n' && c != '\t')
@@ -210,28 +204,21 @@ json_parse_len(const char * __restrict contents, size_t len, bool reverse) {
             key          = NULL;
           }
           
-          if ((foundQuote = c == '"')) {
-            quote = '"';
-            c     = *++p;
-          } else if ((foundQuote = (c == '\'' || c == '`'))) {
+          foundQuote = c == '"' || c == '\'' || c == '`';
+          if (foundQuote) {
             quote = c;
-            c     = *++p;
+            p++;
           }
 
           end        = p;
           val->value = (void *)end;
 
           if (foundQuote) {
-            const char *quoteEnd;
-
-            quoteEnd = json__find_quote_len(p, limit, quote);
-            if (!quoteEnd)
+            end = json__find_quote_len(p, limit, quote);
+            if (!end)
               goto err;
 
-            end = json__rtrim_ascii(p, quoteEnd);
-
-            /* skip trailing quote */
-            p = quoteEnd + 1;
+            p = end + 1;
           } else {
             const char *valueBegin;
 
@@ -257,6 +244,8 @@ json_parse_len(const char * __restrict contents, size_t len, bool reverse) {
             }
           }
           
+          if (p >= limit)
+            goto err;
           c = *p;
 
           goto again;
